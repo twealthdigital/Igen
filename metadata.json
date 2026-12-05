@@ -1,0 +1,6 @@
+{
+  "name": "FusionCanvas",
+  "description": "Fast minimalist visual design studio with multi-reference uploads, live web search grounding, base-photo compositing, and seed-locked iterative refinements powered by Gemini.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

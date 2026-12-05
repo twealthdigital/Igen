@@ -10,7 +10,7 @@ import type {
   GroundingSource,
   RefineRequestPayload,
   ServerStreamEvent,
-} from '../src/types/studio';
+} from '../src/types/studio.ts';
 import {
   buildGenerateCacheKey,
   buildGenerationPrompt,
@@ -19,8 +19,8 @@ import {
   getDimensions,
   getEffectiveWebSearch,
   getThinkingLevelName,
-} from '../src/utils/studioLogic';
-import { isSafeExternalUrl, parseGeminiDesignOutput } from '../src/utils/svgSanitizer';
+} from '../src/utils/studioLogic.ts';
+import { isSafeExternalUrl, parseGeminiDesignOutput } from '../src/utils/svgSanitizer.ts';
 
 const MAX_CACHE_ENTRIES = 36;
 const responseCache = new Map<string, GeneratedDesignPayload>();
@@ -96,6 +96,13 @@ function mapGeminiError(err: unknown): { status: number; code: string; message: 
       status: 404,
       code: 'MODEL_NOT_FOUND',
       message: 'The requested Gemini model is unavailable right now. Try switching between Gemini 4 Hydrogen and Gemini 3.1 Flash Lite.',
+    };
+  }
+  if (lower.includes('unavailable') || lower.includes('503') || lower.includes('high demand')) {
+    return {
+      status: 503,
+      code: 'MODEL_OVERLOADED',
+      message: 'This Gemini model is experiencing a temporary high-demand spike (503). Please retry in a moment or switch to Gemini 3.1 Flash Lite.',
     };
   }
   if (lower.includes('abort')) {
@@ -228,7 +235,8 @@ async function runStreamingSynthesis(
   }
 
   const { width, height } = getDimensions(params.aspectRatio);
-  const effectiveSearch = getEffectiveWebSearch(params.model, params.webSearch);
+  let effectiveSearch = getEffectiveWebSearch(params.model, params.webSearch);
+  let searchNote: string | undefined;
   const thinkingLevel = resolveThinkingLevel(getThinkingLevelName(params.model, params.speedMode));
   const systemInstruction = buildSystemInstruction(params.useInputAsBase, width, height);
   const parts = buildContentParts(params.promptText, params.references);
@@ -244,25 +252,25 @@ async function runStreamingSynthesis(
     progress: 18,
   });
 
-  const config: Record<string, unknown> = {
-    systemInstruction,
-    seed: params.seed,
-    thinkingConfig: {
-      thinkingLevel,
-    },
-  };
-
-  if (effectiveSearch) {
-    config.tools = [{ googleSearch: {} }];
-  }
-
-  const maxAttempts = 2;
+  const maxAttempts = 3;
   let lastError: unknown = null;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     if (signal.aborted) {
       emit({ type: 'error', status: 499, code: 'ABORTED', message: 'Generation canceled.' });
       return;
+    }
+
+    const config: Record<string, unknown> = {
+      systemInstruction,
+      seed: params.seed,
+      thinkingConfig: {
+        thinkingLevel,
+      },
+    };
+
+    if (effectiveSearch) {
+      config.tools = [{ googleSearch: {} }];
     }
 
     let fullText = '';
@@ -356,13 +364,14 @@ async function runStreamingSynthesis(
         palette: parsed.palette,
         sources: Array.from(sourceMap.values()).slice(0, 8),
         searchQueries: Array.from(querySet).slice(0, 6),
+        searchNote,
         seed: params.seed,
         model: params.model,
         durationMs: Math.max(120, Date.now() - startedAt),
         cached: false,
       };
 
-      if (params.cacheKey) {
+      if (params.cacheKey && !searchNote) {
         setCache(params.cacheKey, result);
       }
 
@@ -370,6 +379,28 @@ async function runStreamingSynthesis(
       return;
     } catch (err) {
       lastError = err;
+      const errMsg = err instanceof Error ? err.message.toLowerCase() : String(err ?? '').toLowerCase();
+      const isQuotaOrSearchDenied =
+        effectiveSearch &&
+        !fullText &&
+        (errMsg.includes('429') ||
+          errMsg.includes('resource_exhausted') ||
+          errMsg.includes('quota') ||
+          errMsg.includes('google_search'));
+
+      if (isQuotaOrSearchDenied && attempt < maxAttempts && !signal.aborted) {
+        effectiveSearch = false;
+        searchNote =
+          'Google Search grounding quota is unavailable on this free-tier API key; generated directly using Gemini without live web citations.';
+        emit({
+          type: 'stage',
+          stage: 'thinking',
+          message: 'Search quota unavailable on free key — generating directly with Gemini...',
+          progress: 24,
+        });
+        continue;
+      }
+
       if (attempt < maxAttempts && !fullText && isRetryableError(err) && !signal.aborted) {
         emit({
           type: 'stage',

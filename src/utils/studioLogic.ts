@@ -7,7 +7,7 @@ import type {
   ReferenceRole,
   RefineRequestPayload,
   SpeedMode,
-} from '../types/studio';
+} from '../types/studio.ts';
 
 export const MAX_SEED = 2_147_483_647;
 export const MAX_REFERENCES = 6;

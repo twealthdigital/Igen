@@ -65,7 +65,10 @@ async function consumeSseEndpoint(
   });
 
   if (!response.ok) {
-    let msg = `Request failed (${response.status}).`;
+    let msg =
+      response.status === 404
+        ? 'Backend API route not found (404). Reload the page, or ensure the Express server is running (npm run dev / npm start).'
+        : `Request failed (${response.status}).`;
     try {
       const errJson = (await response.json()) as { message?: string };
       if (errJson?.message) msg = errJson.message;
@@ -133,10 +136,10 @@ export default function App() {
   const [style, setStyle] = useState<DesignStyle>('Architectural Study');
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>('16:9');
   const [strength, setStrength] = useState(70);
-  const [model, setModel] = useState<ModelId>('gemini-4-hydrogen');
+  const [model, setModel] = useState<ModelId>('gemini-3.1-flash-lite');
   const [seed, setSeed] = useState<number>(482910);
   const [seedLocked, setSeedLocked] = useState<boolean>(true);
-  const [webSearch, setWebSearch] = useState<boolean>(true);
+  const [webSearch, setWebSearch] = useState<boolean>(false);
   const [speedMode, setSpeedMode] = useState<SpeedMode>('turbo');
 
   // Refinement & inspector state
@@ -465,6 +468,7 @@ export default function App() {
         palette: result.palette,
         sources: result.sources,
         searchQueries: result.searchQueries,
+        searchNote: result.searchNote,
         model: result.model,
         style,
         aspectRatio,
@@ -499,7 +503,9 @@ export default function App() {
       setSeedLocked(true);
       setCorrection('');
       showToast(
-        result.cached
+        result.searchNote
+          ? `Generated v1 in ${(result.durationMs / 1000).toFixed(1)}s (web search skipped on free quota).`
+          : result.cached
           ? `Loaded exact seed ${result.seed} from cache.`
           : `Generated v1 in ${(result.durationMs / 1000).toFixed(1)}s · Seed ${result.seed} locked.`
       );
@@ -605,6 +611,7 @@ export default function App() {
         palette: result.palette.length > 0 ? result.palette : activeRevision.palette,
         sources: result.sources.length > 0 ? result.sources : activeRevision.sources,
         searchQueries: result.searchQueries,
+        searchNote: result.searchNote,
         model: result.model,
         style,
         aspectRatio: activeRevision.aspectRatio,

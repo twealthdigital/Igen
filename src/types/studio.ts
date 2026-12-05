@@ -65,6 +65,7 @@ export interface DesignRevision {
   palette: ColorSwatch[];
   sources: GroundingSource[];
   searchQueries: string[];
+  searchNote?: string;
   model: ModelId;
   style: DesignStyle;
   aspectRatio: AspectRatio;
@@ -142,6 +143,7 @@ export interface GeneratedDesignPayload {
   palette: ColorSwatch[];
   sources: GroundingSource[];
   searchQueries: string[];
+  searchNote?: string;
   seed: number;
   model: ModelId;
   durationMs: number;

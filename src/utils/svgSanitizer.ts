@@ -1,4 +1,4 @@
-import type { BasePhotoRecipe, ColorSwatch } from '../types/studio';
+import type { BasePhotoRecipe, ColorSwatch } from '../types/studio.ts';
 
 const MAX_SVG_BYTES = 450_000;
 

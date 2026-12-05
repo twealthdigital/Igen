@@ -230,8 +230,9 @@ export function InspectDrawer({
                 ))}
               </ul>
             ) : (
-              <p className="text-xs text-slate-400">
-                No external web citations were used for this revision.
+              <p className="text-xs text-slate-400 leading-relaxed">
+                {revision.searchNote ||
+                  'No external web citations were used for this revision.'}
               </p>
             )}
           </div>

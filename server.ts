@@ -7,13 +7,13 @@ import {
   isServerKeyConfigured,
   streamGenerateDesign,
   streamRefineDesign,
-} from './server/gemini';
+} from './server/gemini.ts';
 import {
   MODEL_CATALOG,
   validateGenerateInput,
   validateRefineInput,
-} from './src/utils/studioLogic';
-import type { ServerStreamEvent } from './src/types/studio';
+} from './src/utils/studioLogic.ts';
+import type { ServerStreamEvent } from './src/types/studio.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -197,7 +197,11 @@ async function startServer(): Promise<void> {
   } else {
     const distDir = path.resolve(__dirname, 'dist');
     app.use(express.static(distDir, { maxAge: '1h' }));
-    app.get('/{*splat}', (_req, res) => {
+    app.use((req: Request, res: Response, next) => {
+      if (req.method !== 'GET' || req.path.startsWith('/api/')) {
+        next();
+        return;
+      }
       const indexFile = path.join(distDir, 'index.html');
       if (fs.existsSync(indexFile)) {
         res.sendFile(indexFile);
